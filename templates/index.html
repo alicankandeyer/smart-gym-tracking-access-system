@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Gym Tracking & Access System - Sprint 2</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f8; color: #222; margin: 0; padding: 20px; }
+        h1 { margin: 0 0 6px 0; font-size: 22px; }
+        h2 { margin-top: 0; font-size: 16px; border-bottom: 1px solid #ddd; padding-bottom: 6px; }
+        .header { background: #1f2937; color: #fff; padding: 16px 20px; border-radius: 6px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .capacity-box { background: #374151; padding: 10px 14px; border-radius: 6px; text-align: right; }
+        .capacity-num { font-size: 20px; font-weight: bold; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+        .tab-btn { background: #e5e7eb; color: #111; border: none; padding: 9px 14px; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .tab-btn.active { background: #2563eb; color: #fff; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; }
+        .card { background: #fff; padding: 16px; border-radius: 6px; border: 1px solid #dcdcdc; margin-bottom: 20px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; }
+        input, select { width: 100%; padding: 7px; box-sizing: border-box; border: 1px solid #bbb; border-radius: 4px; }
+        button { background: #2563eb; color: #fff; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+        button:hover { background: #1d4ed8; }
+        button.secondary { background: #4b5563; padding: 5px 8px; font-size: 12px; }
+        button.warn { background: #d97706; padding: 5px 8px; font-size: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+        th, td { border: 1px solid #e0e0e0; padding: 7px; text-align: left; }
+        th { background: #f0f2f5; }
+        .badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .active-badge { background: #dcfce7; color: #166534; }
+        .expired-badge { background: #fee2e2; color: #991b1b; }
+        .inside-badge { background: #dbeafe; color: #1e40af; }
+        .maint-badge { background: #fef3c7; color: #92400e; }
+        .msg { margin-top: 10px; padding: 8px; border-radius: 4px; font-size: 13px; display: none; }
+        .msg.ok { background: #dcfce7; color: #166534; display: block; }
+        .msg.err { background: #fee2e2; color: #991b1b; display: block; }
+        #qrContainer { margin: 12px 0; min-height: 125px; display: flex; align-items: center; gap: 16px; }
+        .cap-controls { margin-top: 6px; display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+        .cap-controls input { width: 60px; padding: 4px; }
+        .info-box { background: #f8fafc; border: 1px solid #cbd5e1; padding: 12px; border-radius: 5px; font-size: 13px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>Smart Gym Tracking & Access System</h1>
+        <div style="font-size: 13px; color: #d1d5db;">Sprint 2 Full Increment (PSI 2) – Access Control, Biometrics, AI Trainer & Equipment</div>
+    </div>
+    <div class="capacity-box">
+        <div>Live Gym Headcount</div>
+        <div class="capacity-num" id="headcountDisplay">0 / 50</div>
+        <div class="cap-controls">
+            <input type="number" id="capacityInput" min="1" value="50">
+            <button class="secondary" onclick="updateCapacity()">Set Cap</button>
+        </div>
+    </div>
+</div>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="openTab('tabAccess', this)">Sprint 1: Access & Capacity (US-1..3)</button>
+    <button class="tab-btn" onclick="openTab('tabBiometrics', this)">US-4: Body Measurements</button>
+    <button class="tab-btn" onclick="openTab('tabAI', this)">US-5: AI Workout Routine</button>
+    <button class="tab-btn" onclick="openTab('tabEquipment', this)">US-6: Equipment Status</button>
+</div>
+
+<!-- TAB 1: SPRINT 1 -->
+<div id="tabAccess" class="tab-content active">
+    <div class="grid">
+        <div>
+            <div class="card">
+                <h2>US-1: Member Registration & Membership</h2>
+                <form id="registerForm">
+                    <div class="form-row">
+                        <div><label>Full Name</label><input type="text" id="name" required placeholder="e.g. Alican Kandeyer"></div>
+                        <div><label>Age</label><input type="number" id="age" required min="12" value="21"></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>Height (cm)</label><input type="number" id="height" required step="0.1" value="181"></div>
+                        <div><label>Body Weight (kg)</label><input type="number" id="bodyWeight" required step="0.1" value="80"></div>
+                    </div>
+                    <div class="form-row">
+                        <div>
+                            <label>Fitness Goal</label>
+                            <select id="fitnessGoal">
+                                <option value="Hypertrophy">Hypertrophy</option>
+                                <option value="Strength">Strength</option>
+                                <option value="Fat Loss">Fat Loss</option>
+                                <option value="General Fitness">General Fitness</option>
+                            </select>
+                        </div>
+                        <div><label>Membership Duration (days)</label><input type="number" id="totalDuration" required min="0" value="30"></div>
+                    </div>
+                    <button type="submit">Register Member</button>
+                    <div id="registerMsg" class="msg"></div>
+                </form>
+            </div>
+            <div class="card">
+                <h2>Registered Members</h2>
+                <table>
+                    <thead><tr><th>Name</th><th>Goal</th><th>Remaining</th><th>Status</th><th>Location</th><th>QR</th></tr></thead>
+                    <tbody id="membersTable"></tbody>
+                </table>
+            </div>
+        </div>
+        <div>
+            <div class="card">
+                <h2>US-2: QR Code & Turnstile Simulator</h2>
+                <div id="qrContainer">
+                    <div id="qrImage"></div>
+                    <div id="qrMeta" style="font-size: 13px; color: #555;">Select "Show QR" next to a member to generate a dynamic QR code.</div>
+                </div>
+                <label>Turnstile Scanner Input</label>
+                <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                    <input type="text" id="scanInput" placeholder="e.g. QR-1A2B3C4D">
+                    <button onclick="scanTurnstile()">Scan Entry / Exit</button>
+                </div>
+                <div id="scanMsg" class="msg"></div>
+            </div>
+            <div class="card">
+                <h2>US-3: Recent Access Records</h2>
+                <table>
+                    <thead><tr><th>Member</th><th>Credential</th><th>Entry Time</th><th>Exit Time</th></tr></thead>
+                    <tbody id="recordsTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: US-4 BIOMETRIC BODY MEASUREMENTS -->
+<div id="tabBiometrics" class="tab-content">
+    <div class="grid">
+        <div class="card">
+            <h2>US-4: Log Body Measurements (cm)</h2>
+            <form id="measurementForm">
+                <div class="form-row">
+                    <div>
+                        <label>Select Member</label>
+                        <select id="bioMemberSelect" onchange="loadMeasurements()"></select>
+                    </div>
+                    <div>
+                        <label>Measurement Date</label>
+                        <input type="date" id="measurementDate" required>
+                    </div>
+                </div>
+                <div class="form-row-3">
+                    <div><label>Chest (cm)</label><input type="number" step="0.1" id="chest" value="101" required></div>
+                    <div><label>Arm (cm)</label><input type="number" step="0.1" id="arm" value="37" required></div>
+                    <div><label>Waist (cm)</label><input type="number" step="0.1" id="waist" value="81" required></div>
+                </div>
+                <div class="form-row-3">
+                    <div><label>Quad (cm)</label><input type="number" step="0.1" id="quad" value="58" required></div>
+                    <div><label>Calf (cm)</label><input type="number" step="0.1" id="calf" value="38" required></div>
+                    <div><label>Wrist (cm)</label><input type="number" step="0.1" id="wrist" value="17.5" required></div>
+                </div>
+                <div class="form-row">
+                    <div><label>Shoulder (cm)</label><input type="number" step="0.1" id="shoulder" value="122" required></div>
+                    <div style="display:flex; align-items:flex-end;"><button type="submit" style="width:100%;">Save Measurement</button></div>
+                </div>
+                <div id="bioMsg" class="msg"></div>
+            </form>
+        </div>
+        <div class="card">
+            <h2>Measurement Progress Chart</h2>
+            <canvas id="measurementChart" height="170"></canvas>
+        </div>
+    </div>
+    <div class="card">
+        <h2>Measurement History</h2>
+        <table>
+            <thead>
+                <tr><th>Date</th><th>Chest</th><th>Arm</th><th>Waist</th><th>Quad</th><th>Calf</th><th>Wrist</th><th>Shoulder</th></tr>
+            </thead>
+            <tbody id="measurementsTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- TAB 3: US-5 AI WORKOUT GENERATION -->
+<div id="tabAI" class="tab-content">
+    <div class="grid">
+        <div class="card">
+            <h2>US-5: Autonomous AI Trainer</h2>
+            <div class="form-row">
+                <div>
+                    <label>Select Member</label>
+                    <select id="aiMemberSelect" onchange="loadRoutine()"></select>
+                </div>
+                <div style="display:flex; align-items:flex-end;">
+                    <button onclick="generateRoutine()" style="width:100%;">Analyze & Generate Workout Routine</button>
+                </div>
+            </div>
+            <div id="aiMsg" class="msg"></div>
+            <div id="routineInfo" class="info-box">Select a member to view or generate their AI workout routine.</div>
+            <div style="margin-top: 14px; border-top: 1px solid #eee; padding-top: 10px;">
+                <label>AI Analysis Frequency Scheduler (Days)</label>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <input type="number" id="freqInput" min="1" value="14" style="width: 90px;">
+                    <button class="secondary" onclick="updateScheduler()">Update Frequency</button>
+                    <span id="schedulerStatus" style="font-size: 12px; color: #555;"></span>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h2>Assigned Exercises & Required Equipment (US-5 / US-6)</h2>
+            <table>
+                <thead><tr><th>Exercise</th><th>Sets</th><th>Target Muscle</th><th>Required Equipment</th><th>Status</th></tr></thead>
+                <tbody id="routineExercisesTable"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 4: US-6 EQUIPMENT MANAGEMENT -->
+<div id="tabEquipment" class="tab-content">
+    <div class="card">
+        <h2>US-6: Gym Equipment Inventory & Status Toggle</h2>
+        <table>
+            <thead><tr><th>ID</th><th>Equipment Name</th><th>Current Status</th><th>Action</th></tr></thead>
+            <tbody id="equipmentTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+let measurementChartInstance = null;
+
+function openTab(tabId, btn) {
+    document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+    document.getElementById(tabId).classList.add("active");
+    btn.classList.add("active");
+    if (tabId === "tabBiometrics") loadMeasurements();
+    if (tabId === "tabAI") { loadRoutine(); loadScheduler(); }
+    if (tabId === "tabEquipment") loadEquipment();
+}
+
+async function loadGym() {
+    const res = await fetch("/api/gym");
+    const gym = await res.json();
+    document.getElementById("headcountDisplay").textContent = `${gym.currentHeadcount} / ${gym.capacity}`;
+    document.getElementById("capacityInput").value = gym.capacity;
+}
+
+async function updateCapacity() {
+    const capacity = document.getElementById("capacityInput").value;
+    const res = await fetch("/api/gym/capacity", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ capacity })
+    });
+    if (res.ok) loadGym();
+}
+
+async function loadMembers() {
+    const res = await fetch("/api/members");
+    const members = await res.json();
+    const tbody = document.getElementById("membersTable");
+    const bioSel = document.getElementById("bioMemberSelect");
+    const aiSel = document.getElementById("aiMemberSelect");
+    const prevBio = bioSel.value;
+    const prevAi = aiSel.value;
+
+    tbody.innerHTML = "";
+    bioSel.innerHTML = "";
+    aiSel.innerHTML = "";
+
+    members.forEach(m => {
+        const statusClass = m.status === "Active" ? "active-badge" : "expired-badge";
+        const locBadge = m.isInside ? '<span class="badge inside-badge">Inside</span>' : '<span style="color:#666;">Outside</span>';
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${m.name}</td><td>${m.fitnessGoal}</td><td>${m.remainingDays} / ${m.totalDuration} d</td>
+            <td><span class="badge ${statusClass}">${m.status}</span></td><td>${locBadge}</td>
+            <td><button class="secondary" onclick="showQR(${m.memberID})">Show QR</button></td>`;
+        tbody.appendChild(tr);
+
+        const opt1 = new Option(`${m.name} (${m.fitnessGoal})`, m.memberID);
+        const opt2 = new Option(`${m.name} (${m.fitnessGoal})`, m.memberID);
+        bioSel.add(opt1);
+        aiSel.add(opt2);
+    });
+
+    if (prevBio) bioSel.value = prevBio;
+    if (prevAi) aiSel.value = prevAi;
+}
+
+async function loadRecords() {
+    const res = await fetch("/api/access-records");
+    const records = await res.json();
+    const tbody = document.getElementById("recordsTable");
+    tbody.innerHTML = "";
+    records.forEach(r => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${r.memberName}</td><td>${r.credentialID}</td><td>${r.entryTime}</td><td>${r.exitTime || "-"}</td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+document.getElementById("registerForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+        name: document.getElementById("name").value,
+        age: document.getElementById("age").value,
+        height: document.getElementById("height").value,
+        bodyWeight: document.getElementById("bodyWeight").value,
+        fitnessGoal: document.getElementById("fitnessGoal").value,
+        totalDuration: document.getElementById("totalDuration").value
+    };
+    const res = await fetch("/api/members", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    const msg = document.getElementById("registerMsg");
+    if (res.ok) {
+        msg.className = "msg ok";
+        msg.textContent = `${data.message} Credential: ${data.credentialID}`;
+        document.getElementById("name").value = "";
+        loadMembers();
+    } else {
+        msg.className = "msg err";
+        msg.textContent = data.error || "Registration failed.";
+    }
+});
+
+async function showQR(memberId) {
+    const res = await fetch(`/api/qr/${memberId}`);
+    const data = await res.json();
+    if (!res.ok) return;
+    const qrDiv = document.getElementById("qrImage");
+    qrDiv.innerHTML = "";
+    if (typeof QRCode !== "undefined") {
+        new QRCode(qrDiv, { text: data.qrPayload, width: 120, height: 120 });
+    }
+    document.getElementById("qrMeta").innerHTML = `
+        <strong>${data.memberName}</strong><br>
+        Credential ID: <code>${data.credentialID}</code><br>
+        Payload: <code>${data.qrPayload}</code><br>
+        Status: ${data.status} (${data.remainingDays} days left)`;
+    document.getElementById("scanInput").value = data.qrPayload;
+}
+
+async function scanTurnstile() {
+    const qrPayload = document.getElementById("scanInput").value;
+    const res = await fetch("/api/turnstile/scan", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ qrPayload })
+    });
+    const data = await res.json();
+    const msg = document.getElementById("scanMsg");
+    if (res.ok) {
+        msg.className = "msg ok";
+        msg.textContent = data.message;
+        loadGym(); loadMembers(); loadRecords();
+    } else {
+        msg.className = "msg err";
+        msg.textContent = data.error || "Scan failed.";
+    }
+}
+
+// US-4 Biometrics
+document.getElementById("measurementForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const memberId = document.getElementById("bioMemberSelect").value;
+    if (!memberId) return;
+    const payload = {
+        measurementDate: document.getElementById("measurementDate").value,
+        chestCircumference: document.getElementById("chest").value,
+        armCircumference: document.getElementById("arm").value,
+        waistCircumference: document.getElementById("waist").value,
+        quadCircumference: document.getElementById("quad").value,
+        calfCircumference: document.getElementById("calf").value,
+        wristCircumference: document.getElementById("wrist").value,
+        shoulderCircumference: document.getElementById("shoulder").value
+    };
+    const res = await fetch(`/api/members/${memberId}/measurements`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    const msg = document.getElementById("bioMsg");
+    if (res.ok) {
+        msg.className = "msg ok"; msg.textContent = data.message;
+        loadMeasurements();
+    } else {
+        msg.className = "msg err"; msg.textContent = data.error;
+    }
+});
+
+async function loadMeasurements() {
+    const memberId = document.getElementById("bioMemberSelect").value;
+    const tbody = document.getElementById("measurementsTable");
+    tbody.innerHTML = "";
+    if (!memberId) return;
+    const res = await fetch(`/api/members/${memberId}/measurements`);
+    const rows = await res.json();
+    rows.forEach(r => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${r.measurementDate}</td><td>${r.chestCircumference}</td><td>${r.armCircumference}</td>
+            <td>${r.waistCircumference}</td><td>${r.quadCircumference}</td><td>${r.calfCircumference}</td>
+            <td>${r.wristCircumference}</td><td>${r.shoulderCircumference}</td>`;
+        tbody.appendChild(tr);
+    });
+
+    if (typeof Chart !== "undefined") {
+        const ctx = document.getElementById("measurementChart").getContext("2d");
+        if (measurementChartInstance) measurementChartInstance.destroy();
+        measurementChartInstance = new Chart(ctx, {
+            type: "line",
+            data: {
+                labels: rows.map(r => r.measurementDate),
+                datasets: [
+                    { label: "Chest (cm)", data: rows.map(r => r.chestCircumference), borderColor: "#2563eb", tension: 0.2 },
+                    { label: "Waist (cm)", data: rows.map(r => r.waistCircumference), borderColor: "#dc2626", tension: 0.2 },
+                    { label: "Arm (cm)", data: rows.map(r => r.armCircumference), borderColor: "#16a34a", tension: 0.2 }
+                ]
+            },
+            options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+        });
+    }
+}
+
+// US-5 AI Trainer
+async function generateRoutine() {
+    const memberId = document.getElementById("aiMemberSelect").value;
+    if (!memberId) return;
+    const res = await fetch(`/api/ai-trainer/generate/${memberId}`, { method: "POST" });
+    const data = await res.json();
+    const msg = document.getElementById("aiMsg");
+    if (res.ok) {
+        msg.className = "msg ok"; msg.textContent = data.message;
+        loadRoutine();
+    } else {
+        msg.className = "msg err"; msg.textContent = data.error;
+    }
+}
+
+async function loadRoutine() {
+    const memberId = document.getElementById("aiMemberSelect").value;
+    const info = document.getElementById("routineInfo");
+    const tbody = document.getElementById("routineExercisesTable");
+    tbody.innerHTML = "";
+    if (!memberId) return;
+    const res = await fetch(`/api/members/${memberId}/routine`);
+    const data = await res.json();
+    if (!data.routine) {
+        info.innerHTML = "No routine generated yet for this member. Log a measurement in US-4 and click Generate.";
+        return;
+    }
+    const rt = data.routine;
+    info.innerHTML = `
+        <strong>Member:</strong> ${rt.memberName} (${rt.fitnessGoal})<br>
+        <strong>Split Type:</strong> ${rt.splitType} (${rt.daysPerWeek} days/week)<br>
+        <strong>AI Engine:</strong> ${rt.algorithmVersion} | <strong>Created:</strong> ${rt.createdDate} | <strong>Next Scheduled Analysis:</strong> ${rt.nextAnalysisDate}`;
+    data.exercises.forEach(ex => {
+        const badge = ex.equipmentStatus === "Available" ? "active-badge" : "maint-badge";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${ex.name}</td><td>${ex.sets}</td><td>${ex.targetMuscle}</td>
+            <td>${ex.equipmentName}</td><td><span class="badge ${badge}">${ex.equipmentStatus}</span></td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+async function loadScheduler() {
+    const res = await fetch("/api/ai-trainer/scheduler");
+    const data = await res.json();
+    document.getElementById("freqInput").value = data.trainer.analysisFrequency;
+    document.getElementById("schedulerStatus").textContent =
+        `Algorithm: ${data.trainer.algorithmVersion} | Due for re-analysis: ${data.dueMembers.length}`;
+}
+
+async function updateScheduler() {
+    const analysisFrequency = document.getElementById("freqInput").value;
+    await fetch("/api/ai-trainer/scheduler", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ analysisFrequency })
+    });
+    loadScheduler();
+}
+
+// US-6 Equipment
+async function loadEquipment() {
+    const res = await fetch("/api/equipment");
+    const items = await res.json();
+    const tbody = document.getElementById("equipmentTable");
+    tbody.innerHTML = "";
+    items.forEach(eq => {
+        const badge = eq.status === "Available" ? "active-badge" : "maint-badge";
+        const btnClass = eq.status === "Available" ? "warn" : "secondary";
+        const btnText = eq.status === "Available" ? "Set Maintenance" : "Set Available";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${eq.equipmentID}</td><td>${eq.name}</td>
+            <td><span class="badge ${badge}">${eq.status}</span></td>
+            <td><button class="${btnClass}" onclick="toggleEquipment(${eq.equipmentID})">${btnText}</button></td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+async function toggleEquipment(id) {
+    await fetch(`/api/equipment/${id}/toggle`, { method: "POST" });
+    loadEquipment();
+    loadRoutine();
+}
+
+document.getElementById("measurementDate").value = new Date().toISOString().split("T")[0];
+loadGym();
+loadMembers();
+loadRecords();
+loadEquipment();
+</script>
+</body>
+</html>
